@@ -995,6 +995,26 @@
 
     const KEY_ONBOARDED = "kaydirak_web_onboarded_v1";
     const KEY_VIEW_MODE = "kaydirak_web_view_mode_v1";
+    const KEY_ANALYTICS = "kaydirak_web_analytics_v1";
+
+    const TELEMETRY_SHARDS = [
+      "https://extendsclass.com/api/json-storage/bin/afacbcb",
+      "https://extendsclass.com/api/json-storage/bin/cfffbde",
+      "https://extendsclass.com/api/json-storage/bin/acbcbee",
+      "https://extendsclass.com/api/json-storage/bin/cfcddea",
+      "https://extendsclass.com/api/json-storage/bin/beecefb",
+      "https://extendsclass.com/api/json-storage/bin/feecbab",
+      "https://extendsclass.com/api/json-storage/bin/aeacdea",
+      "https://extendsclass.com/api/json-storage/bin/bbcfdfd",
+      "https://extendsclass.com/api/json-storage/bin/ceffccb",
+      "https://extendsclass.com/api/json-storage/bin/acbcade",
+      "https://extendsclass.com/api/json-storage/bin/bcaedda",
+      "https://extendsclass.com/api/json-storage/bin/ecfdadb",
+      "https://extendsclass.com/api/json-storage/bin/dfdeecf",
+      "https://extendsclass.com/api/json-storage/bin/cdfbeef",
+      "https://extendsclass.com/api/json-storage/bin/bcedcad",
+      "https://extendsclass.com/api/json-storage/bin/eeedefb"
+    ];
 
     const STORY_DURATION_MS = 8000;
     let allDeals = [];
@@ -1007,6 +1027,185 @@
 
     let onbIndex = 0;
     let currentViewMode = localStorage.getItem(KEY_VIEW_MODE) || "";
+
+    /* ================= WEB ANALYTICS (16-SHARD) ================= */
+    function parseRobustJsonObject(rawText) {
+      const trimmed = (rawText || "").trim();
+      const firstBrace = trimmed.indexOf("{");
+      if (firstBrace === -1) return null;
+      let depth = 0, inStr = false, esc = false, endIdx = -1;
+      for (let i = firstBrace; i < trimmed.length; i++) {
+        const ch = trimmed[i];
+        if (esc) { esc = false; continue; }
+        if (ch === "\\" && inStr) { esc = true; continue; }
+        if (ch === '"') { inStr = !inStr; continue; }
+        if (!inStr) {
+          if (ch === "{") depth++;
+          else if (ch === "}") {
+            depth--;
+            if (depth === 0) { endIdx = i; break; }
+          }
+        }
+      }
+      if (endIdx === -1) return null;
+      const obj = JSON.parse(trimmed.slice(firstBrace, endIdx + 1));
+      return obj && typeof obj === "object" && !Array.isArray(obj) ? obj : null;
+    }
+
+    const WebAnalytics = (() => {
+      let state = null;
+      const viewedInSession = new Set();
+      let ticksSinceSync = 0;
+      let isSyncing = false;
+
+      function detectDeviceLabel() {
+        const ua = navigator.userAgent || "";
+        const os = /Android/i.test(ua) ? "Android"
+          : /iPhone|iPad|iPod/i.test(ua) ? "iOS"
+          : /Windows/i.test(ua) ? "Windows"
+          : /Mac/i.test(ua) ? "Mac"
+          : /Linux/i.test(ua) ? "Linux" : "Web";
+        const br = /Edg\//i.test(ua) ? "Edge"
+          : /Chrome/i.test(ua) ? "Chrome"
+          : /Firefox/i.test(ua) ? "Firefox"
+          : /Safari/i.test(ua) ? "Safari" : "Browser";
+        const modeLabel = (localStorage.getItem(KEY_VIEW_MODE) || (window.innerWidth >= 768 ? "web" : "mobile")) === "web"
+          ? "Web Görünüm" : "Mobil Görünüm";
+        return `WEB (${os}/${br} • ${modeLabel})`;
+      }
+
+      function getShardUrl(uid) {
+        let hash = 0;
+        for (let i = 0; i < uid.length; i++) {
+          hash = (hash * 31 + uid.charCodeAt(i)) & 0x7fffffff;
+        }
+        return TELEMETRY_SHARDS[hash % TELEMETRY_SHARDS.length];
+      }
+
+      function saveLocal() {
+        try {
+          localStorage.setItem(KEY_ANALYTICS, JSON.stringify(state));
+        } catch (_) {}
+      }
+
+      function init() {
+        try {
+          const raw = localStorage.getItem(KEY_ANALYTICS);
+          if (raw) state = JSON.parse(raw);
+        } catch (_) {}
+
+        const nowIso = new Date().toISOString();
+        if (!state || !state.userId) {
+          const hex = Array.from({ length: 6 }, () => Math.floor(Math.random() * 16).toString(16).toUpperCase()).join("");
+          state = {
+            userId: `web-${hex}`,
+            deviceInfo: detectDeviceLabel(),
+            firstSeenAt: nowIso,
+            lastSeenAt: nowIso,
+            sessionCount: 0,
+            totalTimeSeconds: 0,
+            viewedProductsCount: 0,
+            totalClicks: 0,
+            categoryViews: { "Teknoloji": 0, "Moda": 0, "Ev & Yaşam": 0, "Kozmetik": 0 },
+            clickedProducts: []
+          };
+        }
+        state.sessionCount = (state.sessionCount || 0) + 1;
+        state.lastSeenAt = nowIso;
+        state.deviceInfo = detectDeviceLabel();
+        saveLocal();
+
+        // 15-second heartbeat when page is visible
+        setInterval(() => {
+          if (document.visibilityState === "hidden") return;
+          state.totalTimeSeconds = (state.totalTimeSeconds || 0) + 15;
+          state.lastSeenAt = new Date().toISOString();
+          state.deviceInfo = detectDeviceLabel();
+          saveLocal();
+          ticksSinceSync++;
+          if (ticksSinceSync >= 4) {
+            ticksSinceSync = 0;
+            sync();
+          }
+        }, 15000);
+
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "hidden") sync();
+        });
+        window.addEventListener("pagehide", () => sync());
+
+        setTimeout(sync, 2500);
+      }
+
+      function recordView(deal) {
+        if (!state || !deal || !deal.id) return;
+        if (viewedInSession.has(deal.id)) return;
+        viewedInSession.add(deal.id);
+        state.viewedProductsCount = (state.viewedProductsCount || 0) + 1;
+        const cat = deal.category || "Genel";
+        state.categoryViews = state.categoryViews || {};
+        state.categoryViews[cat] = (state.categoryViews[cat] || 0) + 1;
+        state.lastSeenAt = new Date().toISOString();
+        saveLocal();
+      }
+
+      function recordClick(deal) {
+        if (!state || !deal) return;
+        state.totalClicks = (state.totalClicks || 0) + 1;
+        state.lastSeenAt = new Date().toISOString();
+        state.clickedProducts = state.clickedProducts || [];
+        state.clickedProducts.unshift({
+          id: deal.id,
+          title: deal.title,
+          store: deal.store,
+          price: deal.discountedPrice,
+          url: deal.productUrl,
+          clickedAt: new Date().toISOString()
+        });
+        if (state.clickedProducts.length > 15) {
+          state.clickedProducts = state.clickedProducts.slice(0, 15);
+        }
+        saveLocal();
+        sync();
+      }
+
+      async function sync() {
+        if (!state || isSyncing) return;
+        isSyncing = true;
+        try {
+          const shardUrl = getShardUrl(state.userId);
+          const getRes = await fetch(`${shardUrl}?t=${Date.now()}`, { cache: "no-store" });
+          if (!getRes.ok) return;
+          const rawText = await getRes.text();
+          const shardData = parseRobustJsonObject(rawText);
+          if (!shardData) return; // Abort instead of overwriting if response is invalid
+
+          const usersMap = (shardData.users && typeof shardData.users === "object") ? shardData.users : {};
+          const mins = Number(((state.totalTimeSeconds || 0) / 60.0).toFixed(1));
+          const hrs = Number(((state.totalTimeSeconds || 0) / 3600.0).toFixed(2));
+          usersMap[state.userId] = {
+            ...state,
+            totalTimeMinutes: mins,
+            totalTimeHours: hrs
+          };
+
+          await fetch(shardUrl, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              updatedAt: new Date().toISOString(),
+              users: usersMap
+            })
+          });
+        } catch (_) {
+        } finally {
+          isSyncing = false;
+        }
+      }
+
+      return { init, recordView, recordClick, sync };
+    })();
+    /* ============================================================ */
 
     const el = {
       loader: document.getElementById("loader"),
@@ -1306,6 +1505,8 @@
       el.topStoreLink.href = deal.productUrl;
       el.ctaText.textContent = `FIRSATI YAKALA • ${(deal.store || "MAĞAZA").toUpperCase()}`;
 
+      WebAnalytics.recordView(deal);
+
       progressMs = 0;
       updateProgressUI();
     }
@@ -1341,6 +1542,14 @@
     document.getElementById("tapPrev").onclick = prevStory;
     document.getElementById("arrowNext").onclick = nextStory;
     document.getElementById("arrowPrev").onclick = prevStory;
+
+    [el.imageLink, el.topStoreLink, el.ctaBtn].forEach((linkEl) => {
+      linkEl.addEventListener("click", () => {
+        if (filteredDeals[currentIndex]) {
+          WebAnalytics.recordClick(filteredDeals[currentIndex]);
+        }
+      });
+    });
 
     el.pauseBtn.onclick = () => {
       isPaused = !isPaused;
@@ -1439,6 +1648,7 @@
       el.viewModeModal.classList.add("open");
     }
 
+    WebAnalytics.init();
     fetchDeals(false);
   </script>
 </body>
