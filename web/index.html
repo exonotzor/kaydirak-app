@@ -1235,13 +1235,16 @@
     function updateProgressUI() {
       const segs = el.progressTrack.children;
       if (!segs.length || !filteredDeals.length) return;
-      const mappedIdx = filteredDeals.length <= 30
-        ? currentIndex
-        : Math.floor((currentIndex / filteredDeals.length) * segs.length);
-      for (let i = 0; i < segs.length; i++) {
+      const total = filteredDeals.length;
+      const segCount = segs.length;
+      const continuousPos = currentIndex + Math.min(1, progressMs / STORY_DURATION_MS);
+      const scaled = (continuousPos / total) * segCount;
+      const activeSeg = Math.floor(scaled);
+      const activePct = Math.min(100, (scaled - activeSeg) * 100);
+      for (let i = 0; i < segCount; i++) {
         const fill = segs[i].firstChild;
-        if (i < mappedIdx) fill.style.width = "100%";
-        else if (i === mappedIdx) fill.style.width = Math.min(100, (progressMs / STORY_DURATION_MS) * 100) + "%";
+        if (i < activeSeg) fill.style.width = "100%";
+        else if (i === activeSeg) fill.style.width = activePct + "%";
         else fill.style.width = "0%";
       }
     }
