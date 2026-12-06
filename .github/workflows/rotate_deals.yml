@@ -35,5 +35,5 @@ jobs:
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git add backend/rotation_state.json backend/pool/*.json assets/data/live_deals.json
+          git add backend/rotation_state.json backend/desc_cache.json backend/pool/*.json assets/data/live_deals.json
           git diff --quiet && git diff --staged --quiet || (git commit -m "Auto-rotate catalog" && git push)

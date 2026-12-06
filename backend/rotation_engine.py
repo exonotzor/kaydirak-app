@@ -274,6 +274,107 @@ for it in ordered:
         'description': desc,
     })
 
+
+def enrich_real_descriptions(catalog):
+    """
+    Fetches real product descriptions ('Bu ürün hakkında' / 'Ürün Açıklaması')
+    for the selected 120 live products, using backend/desc_cache.json to avoid re-fetching.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+    from curl_cffi import requests as cffi_req
+    import requests as std_req
+    from bs4 import BeautifulSoup
+    import urllib3
+    urllib3.disable_warnings()
+
+    cache_path = os.path.join('backend', 'desc_cache.json')
+    desc_cache = {}
+    if os.path.exists(cache_path):
+        try:
+            with open(cache_path, 'r', encoding='utf-8') as f:
+                desc_cache = json.load(f)
+        except Exception:
+            desc_cache = {}
+
+    def clean_desc(raw_txt, title):
+        txt = re.sub(r'\s+', ' ', str(raw_txt or '')).strip()
+        # Strip repeated title prefix if present
+        t_clean = re.sub(r'\s+', ' ', str(title or '')).strip()
+        if len(t_clean) > 15 and txt.lower().startswith(t_clean[:35].lower()):
+            idx = txt.lower().find(t_clean.lower())
+            if idx == 0 and len(txt) > len(t_clean) + 15:
+                txt = txt[len(t_clean):].lstrip(' -–—:,.')
+        return txt[:320].strip()
+
+    def fetch_one(item):
+        pid = item['id']
+        if pid in desc_cache and len(desc_cache[pid]) > 25:
+            return pid, desc_cache[pid]
+        url = item['productUrl']
+        store = item['store']
+        title = item['title']
+        try:
+            if store == 'Amazon TR':
+                r = cffi_req.get(url, impersonate='chrome120', headers={'Accept-Language': 'tr-TR,tr;q=0.9'}, timeout=8, verify=False)
+                if r.status_code == 200:
+                    soup = BeautifulSoup(r.text, 'html.parser')
+                    bullets = [li.get_text(' ', strip=True) for li in soup.select('#feature-bullets ul.a-unordered-list li span.a-list-item') if li.get_text(strip=True)]
+                    bullets = [b for b in bullets if 'sorun bildirin' not in b.lower() and 'uygunluğundan emin' not in b.lower()]
+                    if bullets:
+                        return pid, clean_desc(' • '.join(bullets), title)
+            elif store == 'Hepsiburada':
+                r = cffi_req.get(url, impersonate='chrome120', headers={'Accept-Language': 'tr-TR,tr;q=0.9'}, timeout=8, verify=False)
+                if r.status_code == 200:
+                    soup = BeautifulSoup(r.text, 'html.parser')
+                    el = soup.select_one('div.productDescriptionContent, #productDescriptionContent, #productDescription')
+                    if el:
+                        txt = clean_desc(el.get_text(' ', strip=True), title)
+                        if len(txt) > 25:
+                            return pid, txt
+            elif store == 'Idefix':
+                r = std_req.get(url, headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36', 'Accept-Language': 'tr-TR,tr;q=0.9'}, timeout=8, verify=False)
+                if r.status_code == 200:
+                    soup = BeautifulSoup(r.text, 'html.parser')
+                    nd = soup.find('script', id='__NEXT_DATA__')
+                    if nd and nd.string:
+                        pp = json.loads(nd.string).get('props', {}).get('pageProps', {})
+                        p_obj = pp.get('product') or pp.get('productDetail') or {}
+                        raw_html = p_obj.get('description') or p_obj.get('shortDescription') or ''
+                        if raw_html:
+                            txt = clean_desc(BeautifulSoup(raw_html, 'html.parser').get_text(' ', strip=True), title)
+                            if len(txt) > 25:
+                                return pid, txt
+        except Exception:
+            pass
+        return pid, None
+
+    print("\nFetching real product descriptions ('Bu ürün hakkında' / 'Ürün Açıklaması') for 120 live items...")
+    fetched_count = 0
+    with ThreadPoolExecutor(max_workers=15) as ex:
+        for pid, desc in ex.map(fetch_one, catalog):
+            if desc:
+                desc_cache[pid] = desc
+                fetched_count += 1
+
+    # Apply cached descriptions to catalog
+    for item in catalog:
+        if item['id'] in desc_cache:
+            item['description'] = desc_cache[item['id']]
+
+    # Keep cache bounded to last 1500 items
+    if len(desc_cache) > 1500:
+        keys = list(desc_cache.keys())[-1500:]
+        desc_cache = {k: desc_cache[k] for k in keys}
+
+    with open(cache_path, 'w', encoding='utf-8') as f:
+        json.dump(desc_cache, f, ensure_ascii=False, indent=2)
+    print(f"[OK] Real descriptions enriched: {fetched_count}/120 items")
+
+try:
+    enrich_real_descriptions(compact_catalog)
+except Exception as e:
+    print(f'[UYARI] Açıklama çekme uyarısı: {e}')
+
 # Save locally to assets
 with open('assets/data/live_deals.json', 'w', encoding='utf-8') as f:
     json.dump(compact_catalog, f, ensure_ascii=False, indent=2)
