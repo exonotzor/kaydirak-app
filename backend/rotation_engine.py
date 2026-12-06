@@ -255,6 +255,10 @@ for it in ordered:
         m = re.search(r'(https://[^\s\"\'\\]+\.(?:jpg|jpeg|png))', img)
         img = m.group(1) if m else img[:150]
 
+    full_title = str(it.get('title', '')).strip()
+    desc = str(it.get('description') or full_title).strip()[:220]
+    rating_val = round(float(it.get('rating') or 0), 1)
+    review_cnt = int(it.get('reviewCount') or 0)
     compact_catalog.append({
         'id': str(it.get('id', '')),
         'title': title,
@@ -264,7 +268,10 @@ for it in ordered:
         'imageUrl': img,
         'productUrl': str(it.get('productUrl', '')).strip(),
         'store': str(it.get('store', '')).strip(),
-        'category': str(it.get('category', '')).strip()
+        'category': str(it.get('category', '')).strip(),
+        'rating': rating_val,
+        'reviewCount': review_cnt,
+        'description': desc,
     })
 
 # Save locally to assets

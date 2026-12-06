@@ -180,6 +180,27 @@ def harvest_amazon_with_warmup(per_subcat=32):
                         seen_asins.add(asin)
                         seen_titles.add(title_key)
                         subcat_count += 1
+                        amz_rating = 0.0
+                        rat_el = card.select_one('span.a-icon-alt')
+                        if rat_el:
+                            rm = re.search(r'(\d+[.,]\d+)', rat_el.get_text())
+                            if rm:
+                                amz_rating = round(float(rm.group(1).replace(',', '.')), 1)
+                        amz_reviews = 0
+                        rev_el = card.select_one('a[aria-label*="derecelendirme"], span[aria-label*="derecelendirme"]')
+                        if rev_el:
+                            al = (rev_el.get('aria-label') or '').lower()
+                            vm = re.search(r'([\d.,]+)\s*(b)?\s*derecelendirme', al)
+                            if vm:
+                                num_str = vm.group(1).replace('.', '').replace(',', '.') if vm.group(2) else vm.group(1).replace('.', '').replace(',', '')
+                                try:
+                                    amz_reviews = int(float(num_str) * (1000 if vm.group(2) else 1))
+                                except Exception:
+                                    amz_reviews = 0
+                        amz_desc = title
+                        bought_el = card.find(string=re.compile(r'satın alındı', re.I))
+                        if bought_el:
+                            amz_desc = f"{title} • {str(bought_el).strip()}"
                         pool[cat].append({
                             'id': f'amz-{asin}',
                             'title': title,
@@ -191,6 +212,9 @@ def harvest_amazon_with_warmup(per_subcat=32):
                             'store': 'Amazon TR',
                             'category': cat,
                             'subCategory': subcat_name,
+                            'rating': amz_rating,
+                            'reviewCount': amz_reviews,
+                            'description': amz_desc[:240],
                         })
                     time.sleep(0.2)
                 except Exception as e:
@@ -272,6 +296,12 @@ def harvest_idefix_exact(per_subcat=32):
                             seen_idf_ids.add(vid)
                             seen_idf_titles.add(title.lower()[:45])
                             subcat_count += 1
+                            idf_rating = round(float(v.get('customerReviewRating') or it.get('customerReviewRating') or 0), 1)
+                            idf_reviews = int(v.get('customerReviewCount') or it.get('customerReviewCount') or 0)
+                            idf_brand = str(it.get('brandName') or '').strip()
+                            idf_desc = title
+                            if idf_brand and idf_brand.lower() not in title.lower():
+                                idf_desc = f"{idf_brand} — {title}"
                             idf_pool[cat].append({
                                 'id': f'idefix-{vid}',
                                 'title': title,
@@ -283,6 +313,9 @@ def harvest_idefix_exact(per_subcat=32):
                                 'store': 'Idefix',
                                 'category': cat,
                                 'subCategory': subcat_name,
+                                'rating': idf_rating,
+                                'reviewCount': idf_reviews,
+                                'description': idf_desc[:240],
                             })
                         time.sleep(0.12)
                     except Exception as e:

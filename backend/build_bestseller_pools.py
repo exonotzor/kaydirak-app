@@ -328,6 +328,12 @@ def harvest_hepsiburada(per_subcat=32):
                                 seen_ids.add(pid)
                                 seen_titles.add(title.lower()[:45])
                                 subcat_count += 1
+                                hb_rating = round(float(p.get('customerReviewRating') or 0), 1)
+                                hb_reviews = int(p.get('customerReviewCount') or 0)
+                                hb_brand = str(p.get('brandName') or p.get('brand') or '').strip()
+                                hb_desc = title
+                                if hb_brand and hb_brand.lower() not in title.lower():
+                                    hb_desc = f"{hb_brand} — {title}"
                                 pool[cat].append({
                                     'id': f'hb-{pid}',
                                     'title': title,
@@ -338,7 +344,10 @@ def harvest_hepsiburada(per_subcat=32):
                                     'productUrl': prod_url,
                                     'store': 'Hepsiburada',
                                     'category': cat,
-                                    'subCategory': subcat_name
+                                    'subCategory': subcat_name,
+                                    'rating': hb_rating,
+                                    'reviewCount': hb_reviews,
+                                    'description': hb_desc[:240]
                                 })
                             break
                     time.sleep(0.2)

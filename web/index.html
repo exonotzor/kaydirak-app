@@ -443,17 +443,41 @@
       gap: 5px;
     }
 
-    .web-hint-box {
+    .rating-row {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #B45309;
+      background: #FFFBEB;
+      border: 1px solid #FDE68A;
+      padding: 4px 10px;
+      border-radius: 9px;
+      align-self: flex-start;
+    }
+    .rating-row.visible { display: inline-flex; }
+    .rating-count {
+      color: #64748B;
+      font-weight: 700;
+    }
+
+    .deal-desc-box {
       display: none;
       background: #F8FAFC;
       border: 1px solid #E2E8F0;
       border-radius: 14px;
-      padding: 14px 16px;
-      font-size: 13px;
+      padding: 13px 15px;
+      font-size: 13.5px;
       color: #475569;
       line-height: 1.55;
+      overflow: hidden;
     }
-    body.view-web .web-hint-box { display: block; }
+    body.view-web .deal-desc-box {
+      display: -webkit-box;
+      -webkit-line-clamp: 5;
+      -webkit-box-orient: vertical;
+    }
 
     .cta-btn {
       display: flex;
@@ -797,6 +821,11 @@
               <span class="store-badge" id="storeBadge">Mağaza</span>
             </div>
             <div class="deal-title" id="dealTitle">Yükleniyor...</div>
+            <div class="rating-row" id="ratingRow">
+              <span>⭐</span>
+              <span id="ratingText">0,0/5</span>
+              <span class="rating-count" id="reviewCountText">(0)</span>
+            </div>
             <div class="price-row">
               <div class="prices">
                 <span class="new-price" id="newPrice">0 TL</span>
@@ -804,9 +833,7 @@
               </div>
               <button class="share-btn" id="shareBtn">🔗 Paylaş</button>
             </div>
-            <div class="web-hint-box">
-              <strong>💡 İpucu:</strong> Ürün resmine veya aşağıdaki butona tıklayarak doğrudan mağaza sayfasına gidebilirsiniz. Klavyeden <strong>← / →</strong> ok tuşlarıyla gezebilirsiniz.
-            </div>
+            <div class="deal-desc-box" id="dealDesc"></div>
           </div>
 
           <a class="cta-btn" id="ctaBtn" href="#" target="_blank" rel="noopener noreferrer">
@@ -981,6 +1008,10 @@
       discountPill: document.getElementById("discountPill"),
       storeBadge: document.getElementById("storeBadge"),
       dealTitle: document.getElementById("dealTitle"),
+      ratingRow: document.getElementById("ratingRow"),
+      ratingText: document.getElementById("ratingText"),
+      reviewCountText: document.getElementById("reviewCountText"),
+      dealDesc: document.getElementById("dealDesc"),
       newPrice: document.getElementById("newPrice"),
       oldPrice: document.getElementById("oldPrice"),
       ctaBtn: document.getElementById("ctaBtn"),
@@ -1242,6 +1273,18 @@
       el.discountPill.textContent = `🔥 %${deal.discountRate} İNDİRİM`;
       renderStoreBadge(deal.store);
       el.dealTitle.textContent = deal.title;
+
+      const rVal = Number(deal.rating) || 0;
+      const rCnt = Number(deal.reviewCount) || 0;
+      if (rVal > 0) {
+        el.ratingText.textContent = `${rVal.toFixed(1).replace('.', ',')}/5`;
+        el.reviewCountText.textContent = rCnt > 0 ? `(${rCnt.toLocaleString('tr-TR')})` : '';
+        el.ratingRow.classList.add('visible');
+      } else {
+        el.ratingRow.classList.remove('visible');
+      }
+
+      el.dealDesc.textContent = deal.description || deal.title;
       el.newPrice.textContent = formatPrice(deal.discountedPrice);
       el.oldPrice.textContent = formatPrice(deal.originalPrice);
 
@@ -1347,6 +1390,24 @@
         else prevStory();
       }
     }, { passive: true });
+
+    // Mouse wheel navigation in both Web View and Mobile View
+    let lastWheelAt = 0;
+    document.getElementById("appShell").addEventListener("wheel", (e) => {
+      if (
+        el.infoModal.classList.contains("open") ||
+        el.viewModeModal.classList.contains("open") ||
+        el.onboardingOverlay.classList.contains("open")
+      ) return;
+      const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      if (Math.abs(delta) < 10) return;
+      e.preventDefault();
+      const now = Date.now();
+      if (now - lastWheelAt < 260) return;
+      lastWheelAt = now;
+      if (delta > 0) nextStory();
+      else prevStory();
+    }, { passive: false });
 
     if (currentViewMode) {
       applyViewMode(currentViewMode, false);
