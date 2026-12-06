@@ -148,6 +148,22 @@
       border-color: rgba(255,71,87,0.35);
       background: rgba(255,71,87,0.08);
     }
+    .icon-pill.play-pill {
+      background: #0F172A;
+      color: #ffffff;
+      border-color: #0F172A;
+      text-decoration: none;
+    }
+    .icon-pill.play-pill:hover {
+      background: #1E293B;
+    }
+    .play-triangle {
+      color: #34D399;
+      font-size: 10px;
+    }
+    @media (max-width: 480px) {
+      .play-label { display: none; }
+    }
 
     /* Progress bar */
     .progress-wrap {
@@ -795,6 +811,10 @@
           <span class="brand-tag" id="counterBadge">1 / 120</span>
         </div>
         <div class="brand-actions">
+          <a class="icon-pill play-pill" id="playStoreBtn" href="https://play.google.com/store/apps/details?id=com.kaydirak.app" target="_blank" rel="noopener noreferrer" title="Kaydırak Android Uygulamasını İndir">
+            <span class="play-triangle">▶</span>
+            <span class="play-label">Google Play</span>
+          </a>
           <button class="icon-pill help-btn" id="helpBtn" title="Uygulama Tanıtımını Gör">?</button>
           <button class="icon-pill" id="viewSwitchBtn" title="Mobil / Web Görünüm Değiştir">🖥️ Web Görünüm</button>
           <button class="icon-pill" id="refreshBtn" title="Listeyi Yenile">🔄</button>
@@ -869,6 +889,10 @@
       <h3>🛝 Kaydırak Hakkında</h3>
       <p><strong>Algoritmasız, rastgele, story tadında indirim!</strong> Sizi takip etmiyoruz, profilinizi çıkarmıyoruz. Amazon TR, Hepsiburada ve İdefix'ten seçilen <strong>120 taze ürün</strong> her 4 saatte bir yenilenir.</p>
       <p>Fiyatlar mağazalardan periyodik olarak çekilir; satın alma esnasında ilgili mağazanın sepetindeki güncel fiyat ve stok durumu geçerlidir.</p>
+      <a class="cta-btn" href="https://play.google.com/store/apps/details?id=com.kaydirak.app" target="_blank" rel="noopener noreferrer" style="margin:10px 0 8px;background:#0F172A;">
+        <span class="play-triangle" style="font-size:13px;">▶</span>
+        <span>GOOGLE PLAY'DEN ANDROID UYGULAMASINI İNDİR</span>
+      </a>
       <button class="modal-close" id="closeModalBtn">Kaydırmaya Devam Et</button>
     </div>
   </div>
