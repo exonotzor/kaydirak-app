@@ -304,7 +304,14 @@ def enrich_real_descriptions(catalog):
             idx = txt.lower().find(t_clean.lower())
             if idx == 0 and len(txt) > len(t_clean) + 15:
                 txt = txt[len(t_clean):].lstrip(' -–—:,.')
-        return txt[:900].strip()
+        if len(txt) > 650:
+            cut = txt[:650]
+            last_dot = cut.rfind('.')
+            if last_dot > 320:
+                txt = cut[:last_dot + 1]
+            else:
+                txt = cut.rsplit(' ', 1)[0].rstrip(' ,;:-') + '...'
+        return txt.strip()
 
     def fetch_one(item):
         pid = item['id']
@@ -508,10 +515,13 @@ try:
 except Exception as e:
     print(f"[UYARI] Rapor dışa aktarımı sırasında hata: {e}")
 
-# Upload to ExtendsClass REST API
+# Upload to ExtendsClass REST API (keep under ~95 KB limit for HTTP 413 safety)
 endpoint = "https://extendsclass.com/api/json-storage/bin/ccbacbe"
 payload = json.dumps(compact_catalog, ensure_ascii=False).encode('utf-8')
-print(f"Clean payload size: {len(payload) / 1024:.1f} KB")
+if len(payload) > 95 * 1024:
+    slim_catalog = [{k: v for k, v in it.items() if k != 'description'} for it in compact_catalog]
+    payload = json.dumps(slim_catalog, ensure_ascii=False).encode('utf-8')
+print(f"ExtendsClass payload size: {len(payload) / 1024:.1f} KB")
 
 req = urllib.request.Request(
     endpoint,
