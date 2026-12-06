@@ -338,6 +338,8 @@
     body.view-web .info-card {
       flex: 1;
       max-width: 460px;
+      min-height: 0;
+      overflow: hidden;
       padding: 28px 28px 24px;
       border-radius: 24px;
       justify-content: space-between;
@@ -348,7 +350,11 @@
       flex-direction: column;
       gap: 10px;
     }
-    body.view-web .info-main { gap: 18px; }
+    body.view-web .info-main {
+      flex: 1;
+      min-height: 0;
+      gap: 14px;
+    }
 
     .info-badges {
       display: flex;
@@ -471,12 +477,16 @@
       font-size: 13.5px;
       color: #475569;
       line-height: 1.55;
-      overflow: hidden;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #CBD5E1 transparent;
     }
+    .deal-desc-box::-webkit-scrollbar { width: 6px; }
+    .deal-desc-box::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 99px; }
     body.view-web .deal-desc-box {
-      display: -webkit-box;
-      -webkit-line-clamp: 6;
-      -webkit-box-orient: vertical;
+      display: block;
+      flex: 1;
+      min-height: 0;
     }
 
     .cta-btn {
@@ -1399,6 +1409,11 @@
         el.viewModeModal.classList.contains("open") ||
         el.onboardingOverlay.classList.contains("open")
       ) return;
+      // Allow natural scrolling inside the description box if it overflows
+      const descTarget = e.target.closest("#dealDesc");
+      if (descTarget && descTarget.scrollHeight > descTarget.clientHeight + 2) {
+        return;
+      }
       const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
       if (Math.abs(delta) < 10) return;
       e.preventDefault();

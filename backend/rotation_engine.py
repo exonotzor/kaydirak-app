@@ -304,7 +304,7 @@ def enrich_real_descriptions(catalog):
             idx = txt.lower().find(t_clean.lower())
             if idx == 0 and len(txt) > len(t_clean) + 15:
                 txt = txt[len(t_clean):].lstrip(' -–—:,.')
-        return txt[:320].strip()
+        return txt[:900].strip()
 
     def fetch_one(item):
         pid = item['id']
