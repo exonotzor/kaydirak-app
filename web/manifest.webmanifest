@@ -1,0 +1,17 @@
+{
+  "name": "Kaydırak — Algoritmasız Rastgele İndirim",
+  "short_name": "Kaydırak",
+  "description": "Maaşı çarçur etmenin en dürüst yolu: Algoritmasız, rastgele, story tadında indirim! 4 saatte bir 120 taze ürün.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0F141C",
+  "theme_color": "#FF4757",
+  "icons": [
+    {
+      "src": "/app_logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
